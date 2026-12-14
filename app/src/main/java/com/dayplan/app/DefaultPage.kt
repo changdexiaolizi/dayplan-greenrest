@@ -19,7 +19,7 @@ import java.util.Locale
 /** 第一页：开始按钮、季节/天气/穿衣、卫生、喝水早餐、当天安排。 */
 class DefaultPage(private val act: MainActivity) {
     private companion object {
-        const val WATER_GOAL = 7
+        const val WATER_GOAL = 8
     }
 
     private val scroll = ScrollView(act)
@@ -319,7 +319,7 @@ class DefaultPage(private val act: MainActivity) {
 
         val drank = Store.water()
         box.line(
-            if (drank >= goal) "7 杯目标达成 ✓" else "还差 ${goal - drank} 杯到今天的 7 杯",
+            if (drank >= goal) "$goal 杯目标达成 ✓" else "还差 ${goal - drank} 杯到今天的 $goal 杯",
             12.5f,
             if (drank >= goal) C.ACCENT else C.SUB
         )
