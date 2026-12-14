@@ -197,9 +197,13 @@ object Store {
 
     fun water(): Int = day.optInt("water", 0)
     fun setWater(v: Int) {
-        day.put("water", v.coerceIn(0, 12))
+        day.put("water", v.coerceIn(0, 30))
         save()
     }
+
+    /** 每天喝水目标，默认 8 杯，设置里可改。 */
+    fun waterGoal(): Int = sp.getInt("water_goal", 8).coerceIn(1, 20)
+    fun setWaterGoal(v: Int) = sp.edit().putInt("water_goal", v.coerceIn(1, 20)).apply()
 
     fun hyg(): Boolean = day.optBoolean("hyg", false)
     fun setHyg(v: Boolean) {

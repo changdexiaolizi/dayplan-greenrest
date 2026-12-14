@@ -34,6 +34,15 @@ object SettingsSheet {
         })
         col.addView(divider(act))
 
+        val goalText = act.tv(Store.waterGoal().toString() + " 杯", 15f, C.INK)
+        col.addView(row(act, "每天喝水目标", goalText, "改") {
+            goalDialog(act) {
+                goalText.text = Store.waterGoal().toString() + " 杯"
+                act.defaultPage.refresh()
+            }
+        })
+        col.addView(divider(act))
+
         val timeText = act.tv(timeLabel(), 15f, C.INK)
         col.addView(row(act, "每天提醒时间", timeText, "改") {
             TimePickerDialog(
@@ -208,6 +217,41 @@ object SettingsSheet {
                         onDone()
                         Toast.makeText(act, "已设为 " + p.first, Toast.LENGTH_SHORT).show()
                     }
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun goalDialog(act: MainActivity, onDone: () -> Unit) {
+        val et = EditText(act).apply {
+            setText(Store.waterGoal().toString())
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setSingleLine()
+            setTextColor(C.INK)
+            setHintTextColor(C.SUB)
+            setPadding(act.dp(12), act.dp(10), act.dp(12), act.dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = act.dp(10).toFloat()
+                setColor(C.INPUT)
+                setStroke(act.dp(1), C.LINE)
+            }
+        }
+        val wrap = FrameLayout(act).apply { setPadding(act.dp(20), act.dp(4), act.dp(20), 0) }
+        wrap.addView(
+            et,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT)
+        )
+        AlertDialog.Builder(act)
+            .setTitle("每天喝几杯水（1–20）")
+            .setView(wrap)
+            .setPositiveButton("保存") { _, _ ->
+                val v = et.text.toString().trim().toIntOrNull()
+                if (v == null) {
+                    Toast.makeText(act, "填个数字", Toast.LENGTH_SHORT).show()
+                } else {
+                    Store.setWaterGoal(v)
+                    onDone()
                 }
             }
             .setNegativeButton("取消", null)

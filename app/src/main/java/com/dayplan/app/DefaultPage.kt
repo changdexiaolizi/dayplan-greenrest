@@ -19,7 +19,6 @@ import java.util.Locale
 /** 第一页：开始按钮、季节/天气/穿衣、卫生、喝水早餐、当天安排。 */
 class DefaultPage(private val act: MainActivity) {
     private companion object {
-        const val WATER_GOAL = 8
     }
 
     private val scroll = ScrollView(act)
@@ -278,7 +277,7 @@ class DefaultPage(private val act: MainActivity) {
     }
 
     private fun waterCard(): View {
-        val goal = WATER_GOAL
+        val goal = Store.waterGoal()
         val box = Box(act).title("喝水 · 早餐")
         val row = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -304,7 +303,7 @@ class DefaultPage(private val act: MainActivity) {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, act.dp(9), 0, 0)
         }
-        for (i in 0 until goal) {
+        for (i in 0 until minOf(goal, 12)) {
             val dot = View(act)
             dot.background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL
