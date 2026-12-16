@@ -365,23 +365,51 @@ class DefaultPage(private val act: MainActivity) {
                 }
                 cb.setOnCheckedChangeListener { _, _ -> Store.togglePlan(i) }
                 cb.setOnLongClickListener {
-                    AlertDialog.Builder(act)
-                        .setTitle("删掉这一条？")
-                        .setMessage(o.optString("t"))
-                        .setPositiveButton("删掉") { _, _ ->
-                            Store.removePlan(i)
-                            render()
-                        }
-                        .setNegativeButton("算了", null)
-                        .show()
+                    editItemDialog(i, o.optString("t"))
                     true
                 }
                 box.body.addView(cb)
             }
             if (!any) box.line("（空）", 12.5f, C.SUB)
         }
-        box.line("勾选完成，长按可删掉一条", 11.5f, C.SUB)
+        box.line("勾选完成，长按可改文字或删掉", 11.5f, C.SUB)
         return box
+    }
+
+    private fun editItemDialog(i: Int, current: String) {
+        val et = EditText(act).apply {
+            setText(current)
+            setSingleLine()
+            setTextColor(C.INK)
+            setHintTextColor(C.SUB)
+            setPadding(act.dp(12), act.dp(10), act.dp(12), act.dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = act.dp(10).toFloat()
+                setColor(C.INPUT)
+                setStroke(act.dp(1), C.LINE)
+            }
+        }
+        val wrap = FrameLayout(act).apply { setPadding(act.dp(20), act.dp(4), act.dp(20), 0) }
+        wrap.addView(
+            et,
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT)
+        )
+        AlertDialog.Builder(act)
+            .setTitle("修改这一条")
+            .setView(wrap)
+            .setPositiveButton("保存") { _, _ ->
+                val t = et.text.toString().trim()
+                if (t.isNotEmpty()) {
+                    Store.setPlanText(i, t)
+                    render()
+                }
+            }
+            .setNeutralButton("删除") { _, _ ->
+                Store.removePlan(i)
+                render()
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
 
     private fun addItemDialog(p: String) {

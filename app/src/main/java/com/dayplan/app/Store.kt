@@ -185,6 +185,13 @@ object Store {
         save()
     }
 
+    fun setPlanText(i: Int, t: String) {
+        val a = plan()
+        val o = a.optJSONObject(i) ?: return
+        o.put("t", t)
+        save()
+    }
+
     fun removePlan(i: Int) {
         val a = plan()
         val n = JSONArray()
