@@ -114,6 +114,15 @@ object SettingsSheet {
 
         col.addView(divider(act))
 
+        col.addView(act.tv("备份", 12.5f, C.SUB).apply { setPadding(0, act.dp(12), 0, act.dp(2)) })
+        col.addView(row(act, "导出备份", act.tv("存成 JSON 文件", 15f, C.INK), "导出") {
+            confirmExport(act)
+        })
+        col.addView(row(act, "导入备份", act.tv("从备份文件恢复", 15f, C.INK), "导入") {
+            confirmImport(act)
+        })
+        col.addView(divider(act))
+
         col.addView(row(act, "今天的数据", act.tv("清空后不可恢复", 15f, C.INK), "清空") { confirmReset(act) })
         col.addView(divider(act))
 
@@ -254,6 +263,30 @@ object SettingsSheet {
                     onDone()
                 }
             }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun confirmExport(act: MainActivity) {
+        AlertDialog.Builder(act)
+            .setTitle("导出备份？")
+            .setMessage(
+                "会包含日程记录、打卡、设置和绿边休息的数据，存成 JSON 文件。\n" +
+                    "文件不含密码类信息，注意别发到公开的地方。"
+            )
+            .setPositiveButton("导出") { _, _ -> act.exportData() }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun confirmImport(act: MainActivity) {
+        AlertDialog.Builder(act)
+            .setTitle("导入备份？")
+            .setMessage(
+                "会用备份里的数据覆盖现在的日程记录、打卡和设置，绿边休息进度也一起恢复。\n" +
+                    "建议先「导出备份」留一份当前的。"
+            )
+            .setPositiveButton("选择文件") { _, _ -> act.importData() }
             .setNegativeButton("取消", null)
             .show()
     }

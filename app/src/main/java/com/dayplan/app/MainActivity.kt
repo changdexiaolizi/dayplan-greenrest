@@ -17,6 +17,7 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -29,6 +30,11 @@ import com.dayplan.app.rest.TimeWindow
 import com.dayplan.app.rest.WindowAlarm
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.tabs.TabLayoutMediator
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
@@ -216,19 +222,147 @@ class MainActivity : AppCompatActivity() {
         return n ?: (uri.lastPathSegment ?: "本地音乐")
     }
 
-    @Deprecated("用于选本地音乐")
+    private var pendingExport: String? = null
+
+    /** 把两个 SharedPreferences（日程 + 绿边休息）打包成 JSON，让用户选位置存。 */
+    fun exportData() {
+        runCatching {
+            val root = JSONObject()
+                .put("app", "dayplan")
+                .put("version", 1)
+                .put("exportedAt", System.currentTimeMillis())
+            val prefs = JSONObject()
+            for (name in listOf("dayplan", "rest")) {
+                val o = JSONObject()
+                for ((k, v) in getSharedPreferences(name, MODE_PRIVATE).all) {
+                    if (k == "last_crash") continue
+                    when (v) {
+                        is String -> o.put(k, JSONObject().put("t", "s").put("v", v))
+                        is Int -> o.put(k, JSONObject().put("t", "i").put("v", v))
+                        is Long -> o.put(k, JSONObject().put("t", "l").put("v", v))
+                        is Boolean -> o.put(k, JSONObject().put("t", "b").put("v", v))
+                        is Float -> o.put(k, JSONObject().put("t", "f").put("v", v.toDouble()))
+                        is Set<*> -> o.put(
+                            k,
+                            JSONObject().put("t", "ss").put("v", JSONArray(v.map { it.toString() }))
+                        )
+                        else -> o.put(k, JSONObject().put("t", "s").put("v", v.toString()))
+                    }
+                }
+                prefs.put(name, o)
+            }
+            root.put("prefs", prefs)
+            pendingExport = root.toString()
+
+            val name = "日程管理备份-" +
+                SimpleDateFormat("yyyyMMdd-HHmmss", Locale.CHINA).format(Date()) + ".json"
+            val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_TITLE, name)
+            }
+            runCatching { startActivityForResult(i, 51) }
+                .onFailure { Toast.makeText(this, "这台手机不支持选文件导出", Toast.LENGTH_SHORT).show() }
+        }.onFailure {
+            Toast.makeText(this, "导出失败：" + (it.message ?: ""), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** 从备份文件恢复。 */
+    fun importData() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        runCatching { startActivityForResult(i, 52) }
+            .onFailure { Toast.makeText(this, "这台手机不支持选文件导入", Toast.LENGTH_SHORT).show() }
+    }
+
+    private fun importJson(text: String) {
+        runCatching {
+            val root = JSONObject(text)
+            if (root.optString("app") != "dayplan") error("不是日程管理的备份文件")
+            val prefs = root.getJSONObject("prefs")
+            for (name in listOf("dayplan", "rest")) {
+                if (!prefs.has(name)) continue
+                val o = prefs.getJSONObject(name)
+                val sp = getSharedPreferences(name, MODE_PRIVATE)
+                sp.edit().clear().commit()
+                val e = sp.edit()
+                for (key in o.keys()) {
+                    val wrap = o.optJSONObject(key) ?: continue
+                    val v = wrap.opt("v")
+                    when (wrap.optString("t")) {
+                        "s" -> e.putString(key, v?.toString() ?: "")
+                        "i" -> e.putInt(key, (v as? Number)?.toInt() ?: 0)
+                        "l" -> e.putLong(key, (v as? Number)?.toLong() ?: 0L)
+                        "b" -> e.putBoolean(key, v == true)
+                        "f" -> e.putFloat(key, (v as? Number)?.toFloat() ?: 0f)
+                        "ss" -> {
+                            val arr = wrap.optJSONArray("v")
+                            val set = HashSet<String>()
+                            if (arr != null) for (j in 0 until arr.length()) set.add(arr.optString(j))
+                            e.putStringSet(key, set)
+                        }
+                    }
+                }
+                e.apply()
+            }
+            Store.reload()
+            Reminders.scheduleDaily(this)
+            Reminders.scheduleMidnight(this)
+            Reminders.scheduleNext(this)
+            if (RestState.running) RestService.send(this, RestService.ACTION_RELOAD)
+            syncRest()
+            defaultPage.refresh()
+            dataPage.refresh()
+            Toast.makeText(this, "导入完成，数据已恢复", Toast.LENGTH_LONG).show()
+        }.onFailure {
+            Toast.makeText(this, "导入失败：" + (it.message ?: "文件读不了"), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Deprecated("选本地音乐 / 导出 / 导入")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != 42 || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
-        runCatching {
-            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        when (requestCode) {
+            42 -> {
+                runCatching {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                Store.setMusicUri(uri.toString())
+                Store.setMusicName(queryName(uri))
+                Store.setSound("music")
+                if (Store.running()) SoundService.start(this, "music")
+                defaultPage.refresh()
+            }
+            51 -> {
+                val json = pendingExport
+                pendingExport = null
+                if (json == null) return
+                runCatching {
+                    contentResolver.openOutputStream(uri)?.use { os ->
+                        os.write(json.toByteArray(Charsets.UTF_8))
+                        os.flush()
+                    } ?: error("写不进所选位置")
+                    Toast.makeText(this, "已导出到所选位置", Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(this, "导出失败：" + (it.message ?: ""), Toast.LENGTH_LONG).show()
+                }
+            }
+            52 -> {
+                runCatching {
+                    val text = contentResolver.openInputStream(uri)?.use { ins ->
+                        ins.bufferedReader(Charsets.UTF_8).readText()
+                    } ?: error("读不到文件内容")
+                    importJson(text)
+                }.onFailure {
+                    Toast.makeText(this, "导入失败：" + (it.message ?: ""), Toast.LENGTH_LONG).show()
+                }
+            }
         }
-        Store.setMusicUri(uri.toString())
-        Store.setMusicName(queryName(uri))
-        Store.setSound("music")
-        if (Store.running()) SoundService.start(this, "music")
-        defaultPage.refresh()
     }
 
     override fun onNewIntent(intent: Intent?) {        super.onNewIntent(intent)

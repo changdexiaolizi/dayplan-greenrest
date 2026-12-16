@@ -20,6 +20,14 @@ object Store {
         ensureDay()
     }
 
+    /** 导入备份后调用：丢掉内存里的当天数据，从 prefs 重新读。 */
+    fun reload() {
+        if (!::app.isInitialized) return
+        key = ""
+        day = JSONObject()
+        ensureDay()
+    }
+
     fun ready(): Boolean = ::app.isInitialized
 
     // ---------- 设置 ----------

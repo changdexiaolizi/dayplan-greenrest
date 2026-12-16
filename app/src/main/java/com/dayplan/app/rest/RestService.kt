@@ -125,6 +125,24 @@ class RestService : Service() {
                 updateNotification()
             }
             ACTION_TEST -> testOverlay()
+            ACTION_RELOAD -> {
+                // 导入备份后：重读持久化数据，按新状态继续
+                store.rollDay()
+                usedMs = store.usedMs
+                breakEndsAt = store.breakEndsAt
+                nextBreakMin = store.nextBreakMin
+                paused = store.paused
+                segments = store.segArray()
+                if (breakEndsAt > now0()) {
+                    showOverlay()
+                } else {
+                    breakEndsAt = 0L
+                    overlay.hide()
+                }
+                save()
+                publish()
+                updateNotification()
+            }
             ACTION_REFRESH -> if (overlay.isShowing) {
                 overlay.hide()
                 showOverlay()
@@ -465,6 +483,9 @@ class RestService : Service() {
         const val ACTION_PAUSE = "com.dayplan.app.REST_PAUSE"
         const val ACTION_TEST = "com.dayplan.app.REST_TEST"
         const val ACTION_REFRESH = "com.dayplan.app.REST_REFRESH"
+        const val ACTION_RELOAD = "com.dayplan.app.REST_RELOAD"
+
+        private fun now0(): Long = System.currentTimeMillis()
 
         fun send(context: Context, action: String) {
             val intent = Intent(context, RestService::class.java).setAction(action)
